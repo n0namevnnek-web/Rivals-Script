@@ -40,19 +40,23 @@ end
 -- 👇 YOUR MAIN SCRIPT CODE STARTS HERE 👇
 -------------------------------------------------------------------------------
 --// Cache
+
 local select = select
 local pcall, getgenv, next, Vector2, mathclamp, type, mousemoverel = select(1, pcall, getgenv, next, Vector2.new, math.clamp, type, mousemoverel or (Input and Input.MouseMove))
 
 --// Preventing Multiple Processes
+
 pcall(function()
 	getgenv().Aimbot.Functions:Exit()
 end)
 
 --// Environment
+
 getgenv().Aimbot = {}
 local Environment = getgenv().Aimbot
 
 --// Services
+
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -61,20 +65,22 @@ local Camera = workspace.CurrentCamera
 local LocalPlayer = Players.LocalPlayer
 
 --// Variables
+
 local RequiredDistance, Typing, Running, Animation, ServiceConnections = 2000, false, false, nil, {}
 
 --// Script Settings
+
 Environment.Settings = {
 	Enabled = true,
 	TeamCheck = false,
 	AliveCheck = true,
-	WallCheck = false,
-	Sensitivity = 0,
-	ThirdPerson = false,
-	ThirdPersonSensitivity = 3,
-	TriggerKey = "Q",
+	WallCheck = false, -- Laggy
+	Sensitivity = 0, -- Animation length (in seconds) before fully locking onto target
+	ThirdPerson = false, -- Uses mousemoverel instead of CFrame to support locking in third person (could be choppy)
+	ThirdPersonSensitivity = 3, -- Boundary: 0.1 - 5
+	TriggerKey = "MouseButton2",
 	Toggle = false,
-	LockPart = "Head"
+	LockPart = "Head" -- Body part to lock on
 }
 
 Environment.FOVSettings = {
@@ -92,6 +98,7 @@ Environment.FOVSettings = {
 Environment.FOVCircle = Drawing.new("Circle")
 
 --// Functions
+
 local function CancelLock()
 	Environment.Locked = nil
 	if Animation then Animation:Cancel() end
@@ -125,6 +132,7 @@ local function GetClosestPlayer()
 end
 
 --// Typing Check
+
 ServiceConnections.TypingStartedConnection = UserInputService.TextBoxFocused:Connect(function()
 	Typing = true
 end)
@@ -134,6 +142,7 @@ ServiceConnections.TypingEndedConnection = UserInputService.TextBoxFocusReleased
 end)
 
 --// Main
+
 local function Load()
 	ServiceConnections.RenderSteppedConnection = RunService.RenderStepped:Connect(function()
 		if Environment.FOVSettings.Enabled and Environment.Settings.Enabled then
@@ -167,19 +176,22 @@ local function Load()
 					end
 				end
 
-				Environment.FOVCircle.Color = Environment.FOVSettings.LockedColor
+			Environment.FOVCircle.Color = Environment.FOVSettings.LockedColor
+
 			end
 		end
 	end)
 
-	--// Input Began - Nhấn Q để aim
 	ServiceConnections.InputBeganConnection = UserInputService.InputBegan:Connect(function(Input)
 		if not Typing then
 			pcall(function()
 				if Input.KeyCode == Enum.KeyCode[Environment.Settings.TriggerKey] then
 					if Environment.Settings.Toggle then
 						Running = not Running
-						if not Running then CancelLock() end
+
+						if not Running then
+							CancelLock()
+						end
 					else
 						Running = true
 					end
@@ -190,7 +202,10 @@ local function Load()
 				if Input.UserInputType == Enum.UserInputType[Environment.Settings.TriggerKey] then
 					if Environment.Settings.Toggle then
 						Running = not Running
-						if not Running then CancelLock() end
+
+						if not Running then
+							CancelLock()
+						end
 					else
 						Running = true
 					end
@@ -199,21 +214,18 @@ local function Load()
 		end
 	end)
 
-	--// Input Ended - Thả Q để ngừng aim
 	ServiceConnections.InputEndedConnection = UserInputService.InputEnded:Connect(function(Input)
 		if not Typing then
 			if not Environment.Settings.Toggle then
 				pcall(function()
 					if Input.KeyCode == Enum.KeyCode[Environment.Settings.TriggerKey] then
-						Running = false
-						CancelLock()
+						Running = false; CancelLock()
 					end
 				end)
 
 				pcall(function()
 					if Input.UserInputType == Enum.UserInputType[Environment.Settings.TriggerKey] then
-						Running = false
-						CancelLock()
+						Running = false; CancelLock()
 					end
 				end)
 			end
@@ -222,6 +234,7 @@ local function Load()
 end
 
 --// Functions
+
 Environment.Functions = {}
 
 function Environment.Functions:Exit()
@@ -251,12 +264,12 @@ function Environment.Functions:ResetSettings()
 		TeamCheck = false,
 		AliveCheck = true,
 		WallCheck = false,
-		Sensitivity = 0,
-		ThirdPerson = false,
-		ThirdPersonSensitivity = 3,
-		TriggerKey = "Q",
+		Sensitivity = 0, -- Animation length (in seconds) before fully locking onto target
+		ThirdPerson = false, -- Uses mousemoverel instead of CFrame to support locking in third person (could be choppy)
+		ThirdPersonSensitivity = 3, -- Boundary: 0.1 - 5
+		TriggerKey = "MouseButton2",
 		Toggle = false,
-		LockPart = "Head"
+		LockPart = "Head" -- Body part to lock on
 	}
 
 	Environment.FOVSettings = {
@@ -273,271 +286,6 @@ function Environment.Functions:ResetSettings()
 end
 
 --// Load
+
 Load()
-
---// ============ RAYFIELD MENU ============
-local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
-
-local Window = Rayfield:CreateWindow({
-   Name = "Aimbot Script",
-   LoadingTitle = "Loading...",
-   LoadingSubtitle = "By N0NAMEVNNO1",
-   ConfigurationSaving = {
-      Enabled = true,
-      FolderName = "AimbotScript",
-      FileName = "Settings"
-   },
-   Discord = {
-      Enabled = false
-   },
-   KeySystem = false,
-   KeySettings = {
-      Title = "Untitled",
-      Subtitle = "Key System",
-      Note = "No key required",
-      FileName = "Key",
-      SaveKey = false,
-      GrabKeyFromSite = false,
-      Key = {"Hello"}
-   }
-})
-
---// Main Tab
-local MainTab = Window:CreateTab("Main", nil)
-
---// Aimbot Section
-local AimbotSection = MainTab:CreateSection("Aimbot Settings")
-
-MainTab:CreateToggle({
-   Name = "Enable Aimbot",
-   CurrentValue = true,
-   Flag = "AimbotEnabled",
-   Callback = function(Value)
-      Environment.Settings.Enabled = Value
-      if not Value then CancelLock() end
-   end,
-})
-
-MainTab:CreateKeybind({
-   Name = "Aimbot Key",
-   CurrentKeybind = "Q",
-   Flag = "AimbotKey",
-   Callback = function(Keybind)
-      Environment.Settings.TriggerKey = Keybind
-   end,
-})
-
-MainTab:CreateToggle({
-   Name = "Toggle Mode",
-   CurrentValue = false,
-   Flag = "ToggleMode",
-   Callback = function(Value)
-      Environment.Settings.Toggle = Value
-      if not Value then 
-         Running = false
-         CancelLock()
-      end
-   end,
-})
-
-MainTab:CreateToggle({
-   Name = "Team Check",
-   CurrentValue = false,
-   Flag = "TeamCheck",
-   Callback = function(Value)
-      Environment.Settings.TeamCheck = Value
-   end,
-})
-
-MainTab:CreateToggle({
-   Name = "Wall Check",
-   CurrentValue = false,
-   Flag = "WallCheck",
-   Callback = function(Value)
-      Environment.Settings.WallCheck = Value
-   end,
-})
-
-MainTab:CreateToggle({
-   Name = "Alive Check",
-   CurrentValue = true,
-   Flag = "AliveCheck",
-   Callback = function(Value)
-      Environment.Settings.AliveCheck = Value
-   end,
-})
-
-MainTab:CreateDropdown({
-   Name = "Lock Part",
-   Options = {"Head", "HumanoidRootPart", "Torso", "UpperTorso", "LowerTorso"},
-   CurrentOption = "Head",
-   Flag = "LockPart",
-   Callback = function(Option)
-      Environment.Settings.LockPart = Option
-   end,
-})
-
-MainTab:CreateSlider({
-   Name = "Sensitivity (0 = Instant)",
-   Range = {0, 10},
-   Increment = 0.1,
-   Suffix = "s",
-   CurrentValue = 0,
-   Flag = "Sensitivity",
-   Callback = function(Value)
-      Environment.Settings.Sensitivity = Value
-   end,
-})
-
---// FOV Section
-local FOVSection = MainTab:CreateSection("FOV Settings")
-
-MainTab:CreateToggle({
-   Name = "Enable FOV Circle",
-   CurrentValue = true,
-   Flag = "FOVEnabled",
-   Callback = function(Value)
-      Environment.FOVSettings.Enabled = Value
-   end,
-})
-
-MainTab:CreateToggle({
-   Name = "Visible FOV Circle",
-   CurrentValue = true,
-   Flag = "FOVVisible",
-   Callback = function(Value)
-      Environment.FOVSettings.Visible = Value
-   end,
-})
-
-MainTab:CreateSlider({
-   Name = "FOV Amount",
-   Range = {30, 500},
-   Increment = 5,
-   Suffix = "px",
-   CurrentValue = 90,
-   Flag = "FOVAmount",
-   Callback = function(Value)
-      Environment.FOVSettings.Amount = Value
-   end,
-})
-
-MainTab:CreateColorPicker({
-   Name = "FOV Color",
-   Color = Color3.fromRGB(255, 255, 255),
-   Flag = "FOVColor",
-   Callback = function(Value)
-      Environment.FOVSettings.Color = Value
-   end,
-})
-
-MainTab:CreateColorPicker({
-   Name = "Locked Color",
-   Color = Color3.fromRGB(255, 70, 70),
-   Flag = "FOVLockedColor",
-   Callback = function(Value)
-      Environment.FOVSettings.LockedColor = Value
-   end,
-})
-
-MainTab:CreateSlider({
-   Name = "FOV Transparency",
-   Range = {0, 1},
-   Increment = 0.1,
-   Suffix = "",
-   CurrentValue = 0.5,
-   Flag = "FOVTransparency",
-   Callback = function(Value)
-      Environment.FOVSettings.Transparency = Value
-   end,
-})
-
-MainTab:CreateSlider({
-   Name = "FOV Thickness",
-   Range = {1, 5},
-   Increment = 1,
-   Suffix = "px",
-   CurrentValue = 1,
-   Flag = "FOVThickness",
-   Callback = function(Value)
-      Environment.FOVSettings.Thickness = Value
-   end,
-})
-
-MainTab:CreateToggle({
-   Name = "Filled FOV",
-   CurrentValue = false,
-   Flag = "FOVFilled",
-   Callback = function(Value)
-      Environment.FOVSettings.Filled = Value
-   end,
-})
-
---// Third Person Section
-local ThirdPersonSection = MainTab:CreateSection("Third Person Settings")
-
-MainTab:CreateToggle({
-   Name = "Third Person Mode",
-   CurrentValue = false,
-   Flag = "ThirdPerson",
-   Callback = function(Value)
-      Environment.Settings.ThirdPerson = Value
-   end,
-})
-
-MainTab:CreateSlider({
-   Name = "Third Person Sensitivity",
-   Range = {0.1, 5},
-   Increment = 0.1,
-   Suffix = "",
-   CurrentValue = 3,
-   Flag = "ThirdPersonSens",
-   Callback = function(Value)
-      Environment.Settings.ThirdPersonSensitivity = Value
-   end,
-})
-
---// Info Tab
-local InfoTab = Window:CreateTab("Info", nil)
-
-local InfoSection = InfoTab:CreateSection("Information")
-
-InfoTab:CreateParagraph({
-   Title = "Aimbot Script",
-   Content = "Auto aimbot with FOV circle\n\nFeatures:\n• Auto aim\n• FOV circle\n• Wall check\n• Team check\n• Third person support\n• Customizable settings\n\nHotkey: Q (hold to aim)"
-})
-
-InfoTab:CreateButton({
-   Name = "Reset Settings",
-   Callback = function()
-      Environment.Functions:ResetSettings()
-      Rayfield:Notify({
-         Title = "Settings Reset",
-         Content = "All settings have been reset to default",
-         Duration = 3,
-         Image = nil,
-      })
-   end,
-})
-
-InfoTab:CreateButton({
-   Name = "Restart Script",
-   Callback = function()
-      Environment.Functions:Restart()
-      Rayfield:Notify({
-         Title = "Script Restarted",
-         Content = "Aimbot has been restarted",
-         Duration = 3,
-         Image = nil,
-      })
-   end,
-})
-
---// Notify
-Rayfield:Notify({
-   Title = "Aimbot Loaded",
-   Content = "Press Q to aim (hold)",
-   Duration = 5,
-   Image = nil,
-})
 print(ProtectionConfig.HubName .. " Loaded Successfully!")
