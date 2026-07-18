@@ -39,442 +39,998 @@ end
 -------------------------------------------------------------------------------
 -- 👇 YOUR MAIN SCRIPT CODE STARTS HERE 👇
 -------------------------------------------------------------------------------
---// Cache
-local select = select
-local pcall, getgenv, next, Vector2, mathclamp, type, mousemoverel = select(1, pcall, getgenv, next, Vector2.new, math.clamp, type, mousemoverel or (Input and Input.MouseMove))
-
---// Preventing Multiple Processes
-pcall(function()
-    if getgenv().Aimbot and getgenv().Aimbot.Functions then
-        getgenv().Aimbot.Functions:Exit()
-    end
-end)
-
---// Environment
-getgenv().Aimbot = {}
-local Environment = getgenv().Aimbot
-
---// Services
-local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
-local Players = game:GetService("Players")
-local Camera = workspace.CurrentCamera
-local LocalPlayer = Players.LocalPlayer
-
---// Variables
-local RequiredDistance, Typing, Running, Animation, ServiceConnections = 2000, false, true, nil, {}
-local LockedTarget = nil
-
---// Script Settings
-Environment.Settings = {
-    Enabled = true,
-    AliveCheck = true,
-    WallCheck = false,
-    Sensitivity = 0,
-    ThirdPerson = false,
-    ThirdPersonSensitivity = 3,
-    LockPart = "Head"
-}
-
-Environment.FOVSettings = {
-    Enabled = true,
-    Visible = true,
-    Amount = 150,
-    Color = Color3.fromRGB(255, 255, 255),
-    LockedColor = Color3.fromRGB(255, 70, 70),
-    Transparency = 0.5,
-    Sides = 60,
-    Thickness = 1,
-    Filled = false
-}
-
-Environment.FOVCircle = Drawing.new("Circle")
-
---// Functions
-local function CancelLock()
-    LockedTarget = nil
-    if Animation then Animation:Cancel() end
-    if Environment.FOVCircle then
-        Environment.FOVCircle.Color = Environment.FOVSettings.Color
-    end
-end
-
-local function GetClosestPlayer()
-    if not LockedTarget then
-        RequiredDistance = (Environment.FOVSettings.Enabled and Environment.FOVSettings.Amount or 2000)
-
-        for _, v in next, Players:GetPlayers() do
-            if v ~= LocalPlayer then
-                if v.Character and v.Character:FindFirstChild(Environment.Settings.LockPart) and v.Character:FindFirstChildOfClass("Humanoid") then
-                    if Environment.Settings.AliveCheck and v.Character:FindFirstChildOfClass("Humanoid").Health <= 0 then continue end
-                    if Environment.Settings.WallCheck and #(Camera:GetPartsObscuringTarget({v.Character[Environment.Settings.LockPart].Position}, v.Character:GetDescendants())) > 0 then continue end
-
-                    local Vector, OnScreen = Camera:WorldToViewportPoint(v.Character[Environment.Settings.LockPart].Position)
-                    local Distance = (Vector2(UserInputService:GetMouseLocation().X, UserInputService:GetMouseLocation().Y) - Vector2(Vector.X, Vector.Y)).Magnitude
-
-                    if Distance < RequiredDistance and OnScreen then
-                        RequiredDistance = Distance
-                        LockedTarget = v
-                    end
-                end
-            end
-        end
-    elseif LockedTarget and LockedTarget.Character and LockedTarget.Character:FindFirstChild(Environment.Settings.LockPart) then
-        local Vector = Camera:WorldToViewportPoint(LockedTarget.Character[Environment.Settings.LockPart].Position)
-        local Distance = (Vector2(UserInputService:GetMouseLocation().X, UserInputService:GetMouseLocation().Y) - Vector2(Vector.X, Vector.Y)).Magnitude
-        if Distance > RequiredDistance then
-            CancelLock()
-        end
-    else
-        CancelLock()
-    end
-end
-
---// Typing Check
-ServiceConnections.TypingStartedConnection = UserInputService.TextBoxFocused:Connect(function()
-    Typing = true
-end)
-
-ServiceConnections.TypingEndedConnection = UserInputService.TextBoxFocusReleased:Connect(function()
-    Typing = false
-end)
-
---// Main
-local function Load()
-    if ServiceConnections.RenderSteppedConnection then
-        ServiceConnections.RenderSteppedConnection:Disconnect()
-    end
-    
-    ServiceConnections.RenderSteppedConnection = RunService.RenderStepped:Connect(function()
-        if Environment.FOVSettings.Enabled and Environment.Settings.Enabled then
-            Environment.FOVCircle.Radius = Environment.FOVSettings.Amount
-            Environment.FOVCircle.Thickness = Environment.FOVSettings.Thickness
-            Environment.FOVCircle.Filled = Environment.FOVSettings.Filled
-            Environment.FOVCircle.NumSides = Environment.FOVSettings.Sides
-            Environment.FOVCircle.Color = Environment.FOVSettings.Color
-            Environment.FOVCircle.Transparency = Environment.FOVSettings.Transparency
-            Environment.FOVCircle.Visible = Environment.FOVSettings.Visible
-            Environment.FOVCircle.Position = Vector2(UserInputService:GetMouseLocation().X, UserInputService:GetMouseLocation().Y)
-        else
-            if Environment.FOVCircle then
-                Environment.FOVCircle.Visible = false
-            end
-        end
-
-        if Running and Environment.Settings.Enabled then
-            GetClosestPlayer()
-
-            if LockedTarget and LockedTarget.Character and LockedTarget.Character:FindFirstChild(Environment.Settings.LockPart) then
-                if Environment.Settings.ThirdPerson then
-                    Environment.Settings.ThirdPersonSensitivity = mathclamp(Environment.Settings.ThirdPersonSensitivity, 0.1, 5)
-
-                    local Vector = Camera:WorldToViewportPoint(LockedTarget.Character[Environment.Settings.LockPart].Position)
-                    mousemoverel((Vector.X - UserInputService:GetMouseLocation().X) * Environment.Settings.ThirdPersonSensitivity, (Vector.Y - UserInputService:GetMouseLocation().Y) * Environment.Settings.ThirdPersonSensitivity)
-                else
-                    if Environment.Settings.Sensitivity > 0 then
-                        Animation = TweenService:Create(Camera, TweenInfo.new(Environment.Settings.Sensitivity, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {CFrame = CFrame.new(Camera.CFrame.Position, LockedTarget.Character[Environment.Settings.LockPart].Position)})
-                        Animation:Play()
-                    else
-                        Camera.CFrame = CFrame.new(Camera.CFrame.Position, LockedTarget.Character[Environment.Settings.LockPart].Position)
-                    end
-                end
-
-                if Environment.FOVCircle then
-                    Environment.FOVCircle.Color = Environment.FOVSettings.LockedColor
-                end
-            end
-        end
-    end)
-end
-
---// Functions
-Environment.Functions = {}
-
-function Environment.Functions:Exit()
-    for _, v in next, ServiceConnections do
-        if v then v:Disconnect() end
-    end
-
-    if Environment.FOVCircle and Environment.FOVCircle.Remove then 
-        Environment.FOVCircle:Remove() 
-    end
-    
-    LockedTarget = nil
-    getgenv().Aimbot = nil
-    
-    Load = nil
-    GetClosestPlayer = nil
-    CancelLock = nil
-end
-
-function Environment.Functions:Restart()
-    for _, v in next, ServiceConnections do
-        if v then v:Disconnect() end
-    end
-    ServiceConnections = {}
-    LockedTarget = nil
-    Running = true
-    
-    -- Reconnect typing events
-    ServiceConnections.TypingStartedConnection = UserInputService.TextBoxFocused:Connect(function()
-        Typing = true
-    end)
-    
-    ServiceConnections.TypingEndedConnection = UserInputService.TextBoxFocusReleased:Connect(function()
-        Typing = false
-    end)
-    
-    Load()
-end
-
-function Environment.Functions:ResetSettings()
-    Environment.Settings = {
-        Enabled = true,
-        AliveCheck = true,
-        WallCheck = false,
-        Sensitivity = 0,
-        ThirdPerson = false,
-        ThirdPersonSensitivity = 3,
-        LockPart = "Head"
-    }
-
-    Environment.FOVSettings = {
-        Enabled = true,
-        Visible = true,
-        Amount = 150,
-        Color = Color3.fromRGB(255, 255, 255),
-        LockedColor = Color3.fromRGB(255, 70, 70),
-        Transparency = 0.5,
-        Sides = 60,
-        Thickness = 1,
-        Filled = false
-    }
-end
-
---// Load
-Load()
-
---// ============ RAYFIELD MENU ============
+-- Load Rayfield
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 
+-- Create Window
 local Window = Rayfield:CreateWindow({
-   Name = "⚡ AIMBOT PRO",
-   LoadingTitle = "Loading Aimbot...",
-   LoadingSubtitle = "by Script",
+   Name = "NNVN Hub By N0NAMEVN",
+   LoadingTitle = "Loading...",
+   LoadingSubtitle = "by N0NAMEVN",
    ConfigurationSaving = {
       Enabled = true,
-      FolderName = "AimbotPro",
+      FolderName = "NNVNHub",
       FileName = "Settings"
    },
    Discord = {
-      Enabled = false
+      Enabled = false,
+      Invite = "noinvitelink",
+      RememberJoins = true
    },
    KeySystem = false,
    KeySettings = {
-      Title = "Untitled",
+      Title = "NNVN Hub",
       Subtitle = "Key System",
       Note = "No key required",
       FileName = "Key",
-      SaveKey = false,
+      SaveKey = true,
       GrabKeyFromSite = false,
       Key = {"Hello"}
    }
 })
 
---// Main Tab
-local MainTab = Window:CreateTab("🎯 Aimbot", nil)
+-- Create Tabs
+local MainTab = Window:CreateTab("Main", 4483362458)
+local CombatTab = Window:CreateTab("Combat", 4483362458)
+local CosmeticsTab = Window:CreateTab("Cosmetics", 4483362458)
+local CreditsTab = Window:CreateTab("Credits", 4483362458)
 
---// Aimbot Section
-local AimbotSection = MainTab:CreateSection("Aimbot Settings")
+-- ===================== VARIABLES =====================
+local SkinUnlocked = false
+local WarpUnlocked = false
+local CharmUnlocked = false
+local EmoteUnlocked = false
+local AllCosmeticUnlocked = false
 
-MainTab:CreateToggle({
-   Name = "Auto Aim",
-   CurrentValue = true,
-   Flag = "AutoAim",
-   Callback = function(Value)
-      Running = Value
-      if not Value then 
-          CancelLock() 
-      end
-  end,
+-- ===================== MAIN TAB =====================
+local MainSection = MainTab:CreateSection("Information")
+
+MainTab:CreateLabel("NNVN Hub By N0NAMEVN")
+MainTab:CreateLabel("Status: Loaded Successfully!")
+
+-- AC Bypass Button
+local ACSection = MainTab:CreateSection("Anti-Cheat Bypass")
+
+MainTab:CreateButton({
+   Name = "Bypass Anti-Cheat",
+   Callback = function()
+      -- AC Bypass code
+      local _stbl; _stbl = hookfunction(getrenv().setmetatable, newcclosure(function(tbl, mt)
+         if mt and typeof(mt) == "table" and rawget(mt, "__mode") == "kv" then
+            local tr = debug.traceback()
+            if tr:find("MiscellaneousController") then
+               return _stbl({1,2,3}, {})
+            end
+         end
+         return _stbl(tbl, mt)
+      end))
+      
+      coroutine.wrap(function()
+         pcall(function()
+            local function _proc(o)
+               pcall(function()
+                  if o:IsA("LocalScript") or o:IsA("ModuleScript") then
+                     local _s, nm = pcall(function() return o.Name:lower() end)
+                     if not _s or not nm then return end
+                     local _tags = {"anticheat","ac","detection","ban","kick","security","moderation"}
+                     for _i = 1, #_tags do
+                        if nm:find(_tags[_i]) then
+                           pcall(function() o.Disabled = true end)
+                           break
+                        end
+                     end
+                  end
+               end)
+            end
+            pcall(function()
+               local _desc = game:GetDescendants()
+               for _i = 1, #_desc do _proc(_desc[_i]) end
+            end)
+            pcall(function() game.DescendantAdded:Connect(_proc) end)
+         end)
+         pcall(function()
+            local _nc = game:GetService("NetworkClient")
+            if not _nc then return end
+            _nc.ChildAdded:Connect(function(ch)
+               pcall(function()
+                  local _ok, _n = pcall(function() return ch.Name:lower() end)
+                  if _ok and _n then
+                     if _n:find("anticheat") or _n:find("detection") then
+                        pcall(function() ch:Destroy() end)
+                     end
+                  end
+               end)
+            end)
+         end)
+      end)()
+      
+      local _fakeEv
+      pcall(function()
+         _fakeEv = Instance.new("RemoteEvent")
+         _fakeEv.Name = "ClientAlert"
+         _fakeEv.Parent = game:GetService("Players").LocalPlayer
+      end)
+      
+      pcall(function()
+         local _rf = game:GetService("ReplicatedFirst")
+         local _tgt = _rf:WaitForChild("LocalScript3", 10)
+         local _ct = 0
+         local _gc = getgc(false)
+         for _i = 1, #_gc do
+            local _fn = _gc[_i]
+            if type(_fn) ~= "function" then continue end
+            local _ok1, _env = pcall(getfenv, _fn)
+            if not _ok1 or type(_env) ~= "table" then continue end
+            local _ok2, _scr = pcall(function() return rawget(_env, "script") end)
+            if not _ok2 or not _scr or typeof(_scr) ~= "Instance" then continue end
+            local _ok3, _ss = pcall(tostring, _scr)
+            if not _ok3 then continue end
+            if not (_scr == _tgt or (type(_ss) == "string" and _ss:find("LoadingScreen"))) then continue end
+            local _ok4, _consts = pcall(debug.getconstants, _fn)
+            if not _ok4 or type(_consts) ~= "table" then continue end
+            for _j = 1, #_consts do
+               local _c = _consts[_j]
+               if type(_c) == "string" and (_c:find("TakeTheL") or _c:find("ban") or _c:find("kick")) then
+                  pcall(function()
+                     hookfunction(_fn, function() end)
+                     _ct += 1
+                  end)
+                  break
+               end
+            end
+         end
+      end)
+      
+      Rayfield:Notify({
+         Title = "Success",
+         Content = "Anti-Cheat Bypassed!",
+         Duration = 3,
+      })
+   end,
 })
 
-MainTab:CreateToggle({
-   Name = "Wall Check",
+-- ===================== COSMETICS TAB =====================
+local SkinSection = CosmeticsTab:CreateSection("Cosmetics Unlocker")
+
+-- Unlock Skins Toggle
+CosmeticsTab:CreateToggle({
+   Name = "Unlock All Skins",
    CurrentValue = false,
-   Flag = "WallCheck",
+   Flag = "UnlockSkins",
    Callback = function(Value)
-      Environment.Settings.WallCheck = Value
+      SkinUnlocked = Value
+      if Value then
+         local _plrs = game:GetService("Players")
+         local _rs = game:GetService("ReplicatedStorage")
+         local _http = game:GetService("HttpService")
+         local _run = game:GetService("RunService")
+         local _ws = game:GetService("Workspace")
+         local _lp = _plrs.LocalPlayer
+         local _pscripts = _lp.PlayerScripts
+         local _ctrl = _pscripts.Controllers
+         local _mods = _rs:WaitForChild("Modules", 10)
+         
+         local _enumLib = require(_mods:WaitForChild("EnumLibrary", 10))
+         if _enumLib then pcall(function() _enumLib:WaitForEnumBuilder() end) end
+         
+         local _cosLib = require(_mods:WaitForChild("CosmeticLibrary", 10))
+         local _itmLib = require(_mods:WaitForChild("ItemLibrary", 10))
+         local _datCtrl = require(_ctrl:WaitForChild("PlayerDataController", 10))
+         
+         local _eq, _favs = {}, {}
+         local _buildingWep, _viewProf = nil, nil
+         local _lastWep = nil
+         local _fakeInv = {}
+         
+         local function _mkCosmetic(nm, ctype, opts)
+            local _base = _cosLib.Cosmetics[nm]
+            if not _base then return nil end
+            local _d = {}
+            for k, v in pairs(_base) do _d[k] = v end
+            _d.Name = nm
+            _d.Type = _d.Type or ctype
+            _d.Seed = _d.Seed or math.random(1, 1000000)
+            if _enumLib then
+               local _s, _eid = pcall(_enumLib.ToEnum, _enumLib, nm)
+               if _s and _eid then
+                  _d.Enum = _eid
+                  _d.ObjectID = _d.ObjectID or _eid
+               end
+            end
+            if opts then
+               if opts.inverted ~= nil then _d.Inverted = opts.inverted end
+               if opts.favoritesOnly ~= nil then _d.OnlyUseFavorites = opts.favoritesOnly end
+            end
+            return _d
+         end
+         
+         local _cfgFile = "rivals_unlocker_config.json"
+         local _saveLock = false
+         
+         local function _stripForSave()
+            local _out = {}
+            for wn, cos in pairs(_eq) do
+               _out[wn] = {}
+               for ct, cd in pairs(cos) do
+                  if cd and cd.Name then
+                     _out[wn][ct] = {
+                        Name = cd.Name,
+                        Inverted = cd.Inverted,
+                        OnlyUseFavorites = cd.OnlyUseFavorites
+                     }
+                  end
+               end
+            end
+            return { equipped = _out, favorites = _favs }
+         end
+         
+         local function _loadCfg()
+            if not isfile or not readfile then return end
+            local _ok1, _ex = pcall(isfile, _cfgFile)
+            if not _ok1 or not _ex then return end
+            local _ok2, _raw = pcall(readfile, _cfgFile)
+            if not _ok2 or not _raw or _raw == "" then return end
+            local _ok3, _dec = pcall(_http.JSONDecode, _http, _raw)
+            if not _ok3 or not _dec then return end
+            if _dec.favorites then
+               _favs = _dec.favorites
+            end
+            if _dec.equipped then
+               _eq = {}
+               local _cnt = 0
+               for wn, cos in pairs(_dec.equipped) do
+                  _eq[wn] = {}
+                  for ct, sd in pairs(cos) do
+                     if sd and sd.Name then
+                        if _cosLib.Cosmetics[sd.Name] then
+                           local _cloned = _mkCosmetic(sd.Name, ct, {
+                              inverted = sd.Inverted,
+                              favoritesOnly = sd.OnlyUseFavorites
+                           })
+                           if _cloned then
+                              _eq[wn][ct] = _cloned
+                              _cnt += 1
+                           end
+                        end
+                     end
+                  end
+                  if not next(_eq[wn]) then _eq[wn] = nil end
+               end
+            end
+         end
+         
+         local function _saveCfg()
+            if not writefile or _saveLock then return end
+            _saveLock = true
+            task.spawn(function()
+               task.wait(1)
+               local _payload = _stripForSave()
+               local _ok, _enc = pcall(_http.JSONEncode, _http, _payload)
+               if _ok then
+                  pcall(writefile, _cfgFile, _enc)
+               end
+               _saveLock = false
+            end)
+         end
+         
+         _loadCfg()
+         
+         local _cosTypes = {"Skin","Wrap","Charm","Dance","Emote"}
+         local function _isCosType(cosObj)
+            if not cosObj then return false end
+            for _, t in ipairs(_cosTypes) do
+               if cosObj.Type == t then return true end
+            end
+            return false
+         end
+         
+         _cosLib.OwnsCosmeticNormally = function(self, inv, nm, wep)
+            local c = _cosLib.Cosmetics[nm]
+            if c and c.Type == "Skin" then return true end
+            return false
+         end
+         _cosLib.OwnsCosmeticUniversally = function(self, inv, nm, wep)
+            local c = _cosLib.Cosmetics[nm]
+            if c and c.Type == "Skin" then return true end
+            return false
+         end
+         _cosLib.OwnsCosmeticForWeapon = function(self, inv, nm, wep)
+            local c = _cosLib.Cosmetics[nm]
+            if c and c.Type == "Skin" then return true end
+            return false
+         end
+         
+         local _origOwns = _cosLib.OwnsCosmetic
+         _cosLib.OwnsCosmetic = function(self, inv, nm, wep)
+            if nm:find("MISSING_") or nm == "Bubble Gun" then
+               return _origOwns(self, inv, nm, wep)
+            end
+            local c = _cosLib.Cosmetics[nm]
+            if c and _isCosType(c) then return true end
+            return _origOwns(self, inv, nm, wep)
+         end
+         
+         local _origGet = _datCtrl.Get
+         _datCtrl.Get = function(self, key)
+            local _val = _origGet(self, key)
+            if key == "CosmeticInventory" then
+               local _prx = {}
+               if _val then
+                  for k, v in pairs(_val) do
+                     local c = _cosLib.Cosmetics[k]
+                     if c and _isCosType(c) then _prx[k] = v end
+                  end
+               end
+               return setmetatable(_prx, {
+                  __index = function(t, k)
+                     local c = _cosLib.Cosmetics[k]
+                     if c and _isCosType(c) then return true end
+                     return nil
+                  end
+               })
+            end
+            if key == "FavoritedCosmetics" then
+               local _res = _val and table.clone(_val) or {}
+               for wep, fv in pairs(_favs) do
+                  _res[wep] = _res[wep] or {}
+                  for nm, isFav in pairs(fv) do
+                     local c = _cosLib.Cosmetics[nm]
+                     if c and _isCosType(c) then
+                        _res[wep][nm] = isFav
+                     end
+                  end
+               end
+               return _res
+            end
+            return _val
+         end
+         
+         local _origGetWep = _datCtrl.GetWeaponData
+         _datCtrl.GetWeaponData = function(self, wn)
+            local _d = _origGetWep(self, wn)
+            if not _d then return nil end
+            local _m = {}
+            for k, v in pairs(_d) do _m[k] = v end
+            _m.Name = wn
+            if _eq[wn] then
+               for ct, cd in pairs(_eq[wn]) do
+                  _m[ct] = cd
+               end
+            end
+            return _m
+         end
+         
+         local _fightCtrl
+         pcall(function()
+            _fightCtrl = require(_ctrl:WaitForChild("FighterController", 10))
+         end)
+         
+         if hookmetamethod then
+            local _remotes = _rs:FindFirstChild("Remotes")
+            local _dataRem = _remotes and _remotes:FindFirstChild("Data")
+            local _equipRem = _dataRem and _dataRem:FindFirstChild("EquipCosmetic")
+            local _favRem = _dataRem and _dataRem:FindFirstChild("FavoriteCosmetic")
+            local _repRem = _remotes and _remotes:FindFirstChild("Replication")
+            local _fightRem = _repRem and _repRem:FindFirstChild("Fighter")
+            local _useItmRem = _fightRem and _fightRem:FindFirstChild("UseItem")
+            
+            if _equipRem then
+               local _onc
+               _onc = hookmetamethod(game, "__namecall", function(self, ...)
+                  if getnamecallmethod() ~= "FireServer" then
+                     return _onc(self, ...)
+                  end
+                  local _a = {...}
+                  
+                  if _useItmRem and self == _useItmRem then
+                     local _oid = _a[1]
+                     if _fightCtrl then
+                        pcall(function()
+                           local _f = _fightCtrl:GetFighter(_lp)
+                           if _f and _f.Items then
+                              for _, itm in pairs(_f.Items) do
+                                 if itm:Get("ObjectID") == _oid then
+                                    _lastWep = itm.Name
+                                    break
+                                 end
+                              end
+                           end
+                        end)
+                     end
+                  end
+                  
+                  if self == _equipRem then
+                     local _wn = _a[1]
+                     local _ct = _a[2]
+                     local _cn = _a[3]
+                     local _opts = _a[4] or {}
+                     if _cn and _cn ~= "None" and _cn ~= "" then
+                        local _inv = _datCtrl:Get("CosmeticInventory")
+                        if _inv and rawget(_inv, _cn) then
+                           return _onc(self, ...)
+                        end
+                     end
+                     _eq[_wn] = _eq[_wn] or {}
+                     if not _cn or _cn == "None" or _cn == "" then
+                        _eq[_wn][_ct] = nil
+                        if not next(_eq[_wn]) then _eq[_wn] = nil end
+                     else
+                        local _cloned = _mkCosmetic(_cn, _ct, {
+                           inverted = _opts.IsInverted,
+                           favoritesOnly = _opts.OnlyUseFavorites
+                        })
+                        if _cloned then _eq[_wn][_ct] = _cloned end
+                     end
+                     task.defer(function()
+                        pcall(function() _datCtrl.CurrentData:Replicate("WeaponInventory") end)
+                     end)
+                     _saveCfg()
+                     return
+                  end
+                  
+                  if self == _favRem then
+                     local _cos = _cosLib.Cosmetics[_a[2]]
+                     if _cos then
+                        _favs[_a[1]] = _favs[_a[1]] or {}
+                        _favs[_a[1]][_a[2]] = _a[3] or nil
+                        task.spawn(function()
+                           pcall(function() _datCtrl.CurrentData:Replicate("FavoritedCosmetics") end)
+                        end)
+                        _saveCfg()
+                     end
+                     return
+                  end
+                  
+                  return _onc(self, ...)
+               end)
+            end
+         end
+         
+         local _cliItem
+         pcall(function()
+            _cliItem = require(_lp.PlayerScripts.Modules.ClientReplicatedClasses.ClientFighter.ClientItem)
+         end)
+         
+         if _cliItem and _cliItem._CreateViewModel then
+            local _origCVM = _cliItem._CreateViewModel
+            _cliItem._CreateViewModel = function(self, vmRef)
+               local _wn = self.Name
+               local _wp = self.ClientFighter and self.ClientFighter.Player
+               _buildingWep = (_wp == _lp) and _wn or nil
+               if _wp == _lp and _eq[_wn] then
+                  local _dk = self:ToEnum("Data")
+                  if vmRef[_dk] then
+                     if _eq[_wn].Skin then
+                        vmRef[_dk][self:ToEnum("Skin")] = _eq[_wn].Skin
+                        vmRef[_dk][self:ToEnum("Name")] = _eq[_wn].Skin.Name
+                     end
+                     if _eq[_wn].Charm then vmRef[_dk][self:ToEnum("Charm")] = _eq[_wn].Charm end
+                     if _eq[_wn].Wrap then vmRef[_dk][self:ToEnum("Wrap")] = _eq[_wn].Wrap end
+                  elseif vmRef.Data then
+                     if _eq[_wn].Skin then vmRef.Data.Skin = _eq[_wn].Skin; vmRef.Data.Name = _eq[_wn].Skin.Name end
+                     if _eq[_wn].Charm then vmRef.Data.Charm = _eq[_wn].Charm end
+                     if _eq[_wn].Wrap then vmRef.Data.Wrap = _eq[_wn].Wrap end
+                  end
+               end
+               local _r = _origCVM(self, vmRef)
+               _buildingWep = nil
+               return _r
+            end
+         end
+         
+         local _vmMod = _lp.PlayerScripts.Modules.ClientReplicatedClasses.ClientFighter.ClientItem:FindFirstChild("ClientViewModel")
+         if _vmMod then
+            local _CVM = require(_vmMod)
+            local _origNew = _CVM.new
+            _CVM.new = function(repData, cliItm)
+               local _wp = cliItm.ClientFighter and cliItm.ClientFighter.Player
+               local _wn = _buildingWep or cliItm.Name
+               if _wp == _lp and _eq[_wn] then
+                  local _RC = require(_rs.Modules.ReplicatedClass)
+                  local _dk = _RC:ToEnum("Data")
+                  repData[_dk] = repData[_dk] or {}
+                  local _cos = _eq[_wn]
+                  if _cos.Skin then repData[_dk][_RC:ToEnum("Skin")] = _cos.Skin end
+                  if _cos.Charm then repData[_dk][_RC:ToEnum("Charm")] = _cos.Charm end
+                  if _cos.Wrap then repData[_dk][_RC:ToEnum("Wrap")] = _cos.Wrap end
+               end
+               return _origNew(repData, cliItm)
+            end
+         end
+         
+         Rayfield:Notify({
+            Title = "Success",
+            Content = "All Skins Unlocked!",
+            Duration = 3,
+         })
+      else
+         Rayfield:Notify({
+            Title = "Disabled",
+            Content = "Skin Unlocker Disabled",
+            Duration = 2,
+         })
+      end
    end,
 })
 
-MainTab:CreateToggle({
-   Name = "Alive Check",
-   CurrentValue = true,
-   Flag = "AliveCheck",
+-- Unlock Warps Toggle
+CosmeticsTab:CreateToggle({
+   Name = "Unlock All Warps",
+   CurrentValue = false,
+   Flag = "UnlockWarps",
    Callback = function(Value)
-      Environment.Settings.AliveCheck = Value
+      WarpUnlocked = Value
+      if Value then
+         local _rs = game:GetService("ReplicatedStorage")
+         local _lp = game:GetService("Players").LocalPlayer
+         local _mods = _rs:WaitForChild("Modules", 10)
+         
+         local _cosLib = require(_mods:WaitForChild("CosmeticLibrary", 10))
+         
+         local oldOwns = _cosLib.OwnsCosmetic
+         _cosLib.OwnsCosmetic = function(self, inv, nm, wep)
+            local c = _cosLib.Cosmetics[nm]
+            if c and c.Type == "Wrap" then
+               return true
+            end
+            return oldOwns(self, inv, nm, wep)
+         end
+         
+         Rayfield:Notify({
+            Title = "Success",
+            Content = "All Warps Unlocked!",
+            Duration = 3,
+         })
+      else
+         Rayfield:Notify({
+            Title = "Disabled",
+            Content = "Warp Unlocker Disabled",
+            Duration = 2,
+         })
+      end
    end,
 })
 
-MainTab:CreateDropdown({
-   Name = "Lock Part",
-   Options = {"Head", "HumanoidRootPart", "Torso", "UpperTorso", "LowerTorso"},
+-- Unlock Charms Toggle
+CosmeticsTab:CreateToggle({
+   Name = "Unlock All Charms",
+   CurrentValue = false,
+   Flag = "UnlockCharms",
+   Callback = function(Value)
+      CharmUnlocked = Value
+      if Value then
+         local _rs = game:GetService("ReplicatedStorage")
+         local _mods = _rs:WaitForChild("Modules", 10)
+         
+         local _cosLib = require(_mods:WaitForChild("CosmeticLibrary", 10))
+         
+         local oldOwns = _cosLib.OwnsCosmetic
+         _cosLib.OwnsCosmetic = function(self, inv, nm, wep)
+            local c = _cosLib.Cosmetics[nm]
+            if c and c.Type == "Charm" then
+               return true
+            end
+            return oldOwns(self, inv, nm, wep)
+         end
+         
+         Rayfield:Notify({
+            Title = "Success",
+            Content = "All Charms Unlocked!",
+            Duration = 3,
+         })
+      else
+         Rayfield:Notify({
+            Title = "Disabled",
+            Content = "Charm Unlocker Disabled",
+            Duration = 2,
+         })
+      end
+   end,
+})
+
+-- Unlock Emotes Toggle
+CosmeticsTab:CreateToggle({
+   Name = "Unlock All Emotes",
+   CurrentValue = false,
+   Flag = "UnlockEmotes",
+   Callback = function(Value)
+      EmoteUnlocked = Value
+      if Value then
+         local Players = game:GetService("Players")
+         local ReplicatedStorage = game:GetService("ReplicatedStorage")
+         local LocalPlayer = Players.LocalPlayer
+         
+         local PlayerScripts = LocalPlayer:WaitForChild("PlayerScripts")
+         local Controllers = PlayerScripts:WaitForChild("Controllers")
+         local Modules = ReplicatedStorage:WaitForChild("Modules")
+         
+         local CosmeticLibrary = require(Modules:WaitForChild("CosmeticLibrary"))
+         local EmoteController = require(Controllers:WaitForChild("EmoteController"))
+         local FighterController = require(Controllers:WaitForChild("FighterController"))
+         local PlayerDataController = require(Controllers:WaitForChild("PlayerDataController"))
+         
+         local isLocalEmoting = false
+         local localEmoteObject = nil
+         local hookedEntities = setmetatable({}, { __mode = "k" })
+         
+         local previousCameraMode = nil
+         local previousMinZoom = nil
+         
+         local function safeFire(signal)
+            if not signal then return end
+            if type(signal) == "table" then
+               if type(signal.Fire) == "function" then
+                  pcall(function() signal:Fire() end)
+               elseif type(signal.fire) == "function" then
+                  pcall(function() signal:fire() end)
+               end
+            elseif typeof(signal) == "Instance" and signal:IsA("BindableEvent") then
+               pcall(function() signal:Fire() end)
+            end
+         end
+         
+         local function applyHooksToEntity(entity)
+            if not entity or hookedEntities[entity] then return end
+            hookedEntities[entity] = true
+            local oldIsEmoting = entity.IsEmoting
+            if oldIsEmoting then
+               entity.IsEmoting = function(self, ...)
+                  if isLocalEmoting then
+                     return true
+                  end
+                  return oldIsEmoting(self, ...)
+               end
+            end
+            local oldGetCurrentEmote = entity.GetCurrentEmote
+            if oldGetCurrentEmote then
+               entity.GetCurrentEmote = function(self, ...)
+                  if isLocalEmoting and localEmoteObject then
+                     return localEmoteObject
+                  end
+                  return oldGetCurrentEmote(self, ...)
+               end
+            end
+         end
+         
+         local function setupFighter(fighter)
+            if fighter.IsLocalPlayer then
+               if fighter.Entity then
+                  applyHooksToEntity(fighter.Entity)
+               end
+               fighter.EntityAdded:Connect(function(entity)
+                  applyHooksToEntity(entity)
+               end)
+            end
+         end
+         
+         for _, fighter in pairs(FighterController.Objects) do
+            setupFighter(fighter)
+         end
+         FighterController.ObjectAdded:Connect(setupFighter)
+         
+         local oldOwnsCosmetic = CosmeticLibrary.OwnsCosmetic
+         CosmeticLibrary.OwnsCosmetic = function(self, inventory, cosmeticName)
+            local cosmetic = CosmeticLibrary.Cosmetics[cosmeticName]
+            if cosmetic and cosmetic.Type == "Emote" then
+               return true
+            end
+            return oldOwnsCosmetic(self, inventory, cosmeticName)
+         end
+         
+         local oldCanEmote = EmoteController.CanEmote
+         EmoteController.CanEmote = function(self, p2)
+            local success, result = pcall(oldCanEmote, self, p2)
+            if success and result then
+               return true
+            end
+            local fighter = FighterController:GetFighter(LocalPlayer)
+            if fighter and fighter.IsLocalPlayer and fighter:IsAlive() then
+               local entity = fighter.Entity
+               if entity and not entity:Get("IsFrozen") then
+                  return true
+               end
+            end
+            return false
+         end
+         
+         local currentLocalEmote = nil
+         local runningConnection = nil
+         
+         local function stopCurrentLocalEmote()
+            isLocalEmoting = false
+            localEmoteObject = nil
+            pcall(function()
+               if previousCameraMode then
+                  LocalPlayer.CameraMode = previousCameraMode
+                  previousCameraMode = nil
+               end
+               if previousMinZoom then
+                  LocalPlayer.CameraMinZoomDistance = previousMinZoom
+                  previousMinZoom = nil
+               end
+            end)
+            local fighter = FighterController:GetFighter(LocalPlayer)
+            local entity = fighter and fighter.Entity
+            if entity and entity.EmoteStatusChanged then
+               safeFire(entity.EmoteStatusChanged)
+            end
+            if currentLocalEmote then
+               pcall(function()
+                  currentLocalEmote:Destroy()
+               end)
+               currentLocalEmote = nil
+            end
+         end
+         
+         local function setupHumanoidMonitoring(character)
+            if not character then return end
+            local humanoid = character:WaitForChild("Humanoid", 10)
+            if not humanoid then return end
+            if runningConnection then
+               runningConnection:Disconnect()
+            end
+            runningConnection = humanoid.Running:Connect(function(speed)
+               if speed > 0.1 then
+                  stopCurrentLocalEmote()
+               end
+            end)
+         end
+         
+         setupHumanoidMonitoring(LocalPlayer.Character)
+         LocalPlayer.CharacterAdded:Connect(setupHumanoidMonitoring)
+         
+         local oldUseEmoteByName = EmoteController.UseEmoteByName
+         EmoteController.UseEmoteByName = function(self, emoteName)
+            stopCurrentLocalEmote()
+            local ownsEmote = oldOwnsCosmetic(CosmeticLibrary, PlayerDataController:Get("CosmeticInventory"), emoteName)
+            pcall(function()
+               oldUseEmoteByName(self, emoteName)
+            end)
+            if not ownsEmote then
+               task.spawn(function()
+                  local EmotesFolder = Modules:FindFirstChild("Emotes")
+                  local emoteModule = EmotesFolder and EmotesFolder:FindFirstChild(emoteName)
+                  local character = LocalPlayer.Character
+                  local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+                  if emoteModule and humanoid then
+                     task.wait(0.1)
+                     pcall(function()
+                        currentLocalEmote = require(emoteModule).new(humanoid)
+                        previousCameraMode = LocalPlayer.CameraMode
+                        previousMinZoom = LocalPlayer.CameraMinZoomDistance
+                        LocalPlayer.CameraMode = Enum.CameraMode.Classic
+                        LocalPlayer.CameraMinZoomDistance = 8
+                        isLocalEmoting = true
+                        localEmoteObject = currentLocalEmote
+                        local fighter = FighterController:GetFighter(LocalPlayer)
+                        local entity = fighter and fighter.Entity
+                        if entity and entity.EmoteStatusChanged then
+                           safeFire(entity.EmoteStatusChanged)
+                        end
+                        task.defer(currentLocalEmote.Simulate, currentLocalEmote)
+                        currentLocalEmote.Destroying:Wait()
+                        if isLocalEmoting then
+                           stopCurrentLocalEmote()
+                        end
+                     end)
+                  end
+               end)
+            end
+         end
+         
+         Rayfield:Notify({
+            Title = "Success",
+            Content = "All Emotes Unlocked!",
+            Duration = 3,
+         })
+      else
+         Rayfield:Notify({
+            Title = "Disabled",
+            Content = "Emote Unlocker Disabled",
+            Duration = 2,
+         })
+      end
+   end,
+})
+
+-- Unlock All Cosmetics Toggle
+CosmeticsTab:CreateToggle({
+   Name = "Unlock All Cosmetics",
+   CurrentValue = false,
+   Flag = "UnlockAll",
+   Callback = function(Value)
+      AllCosmeticUnlocked = Value
+      if Value then
+         local _rs = game:GetService("ReplicatedStorage")
+         local _lp = game:GetService("Players").LocalPlayer
+         local _mods = _rs:WaitForChild("Modules", 10)
+         
+         local _cosLib = require(_mods:WaitForChild("CosmeticLibrary", 10))
+         local _datCtrl = require(_lp.PlayerScripts.Controllers:WaitForChild("PlayerDataController", 10))
+         
+         local _cosTypes = {"Skin","Wrap","Charm","Dance","Emote"}
+         
+         local oldOwns = _cosLib.OwnsCosmetic
+         _cosLib.OwnsCosmetic = function(self, inv, nm, wep)
+            local c = _cosLib.Cosmetics[nm]
+            if c then
+               for _, t in ipairs(_cosTypes) do
+                  if c.Type == t then return true end
+               end
+            end
+            return oldOwns(self, inv, nm, wep)
+         end
+         
+         Rayfield:Notify({
+            Title = "Success",
+            Content = "All Cosmetics Unlocked!",
+            Duration = 3,
+         })
+      else
+         Rayfield:Notify({
+            Title = "Disabled",
+            Content = "All Cosmetics Unlocker Disabled",
+            Duration = 2,
+         })
+      end
+   end,
+})
+
+-- ===================== COMBAT TAB =====================
+local AimSection = CombatTab:CreateSection("Silent Aim")
+
+-- Silent Aim Toggle
+local SilentAimEnabled = false
+CombatTab:CreateToggle({
+   Name = "Silent Aim",
+   CurrentValue = false,
+   Flag = "SilentAim",
+   Callback = function(Value)
+      SilentAimEnabled = Value
+      if Value then
+         getgenv().Config = {
+            HitPart = "Head",
+            FOVRadius = 300,
+            ShowFOV = true
+         }
+         
+         local phem1_plrs = game:GetService("Players")
+         local phem2_cs = game:GetService("CollectionService")
+         local phem5 = game:GetService("ReplicatedStorage")
+         local phem6 = phem1_plrs.LocalPlayer
+         local phem7 = require(phem5.Modules.Utility)
+         local phem8 = phem7.Raycast
+         
+         local phem4 = Drawing.new("Circle")
+         phem4.Visible = getgenv().Config.ShowFOV
+         phem4.Radius = getgenv().Config.FOVRadius
+         phem4.Color = Color3.fromRGB(255, 255, 255)
+         phem4.Thickness = 1
+         phem4.Filled = false
+         
+         game:GetService("RunService").RenderStepped:Connect(function()
+            phem4.Position = workspace.CurrentCamera.ViewportSize / 2
+            phem4.Radius = getgenv().Config.FOVRadius
+            phem4.Visible = getgenv().Config.ShowFOV
+         end)
+         
+         local function phem9()
+            local phem10 = Vector2.new(workspace.CurrentCamera.ViewportSize.X / 2, workspace.CurrentCamera.ViewportSize.Y / 2)
+            local phem11 = nil
+            local phem12 = getgenv().Config.FOVRadius
+            for phem13, phem14 in phem2_cs:GetTagged("Entity") do
+               if phem14 == phem6.Character then 
+                  continue 
+               end
+               local phem15 = phem14:FindFirstChild(getgenv().Config.HitPart, true)
+               if not phem15 or not phem15:IsA("BasePart") then 
+                  continue 
+               end
+               local phem16, phem17 = workspace.CurrentCamera:WorldToViewportPoint(phem15.Position)
+               if not phem17 then 
+                  continue 
+               end
+               local phem18 = (phem10 - Vector2.new(phem16.X, phem16.Y)).Magnitude
+               if phem18 < phem12 then
+                  phem12 = phem18
+                  phem11 = phem15
+               end
+            end
+            return phem11
+         end
+         
+         phem7.Raycast = function(self, phem19, phem20, phem21, phem22, phem23, phem24)
+            if type(phem21) ~= "number" or phem21 < 100 then
+               return phem8(self, phem19, phem20, phem21, phem22, phem23, phem24)
+            end
+            local phem25 = phem9()
+            if not phem25 then
+               return phem8(self, phem19, phem20, phem21, phem22, phem23, phem24)
+            end
+            local phem26 = phem25.Position
+            local phem27 = (phem26 - phem19).Unit
+            local phem28 = (phem26 - phem19).Magnitude
+            if phem28 > phem21 then
+               phem28 = phem21
+               phem26 = phem19 + (phem27 * phem21)
+            end
+            return {
+               Position = phem26,
+               Distance = phem28,
+               Instance = phem25,
+               Material = phem25.Material,
+               Normal = -phem27
+            }
+         end
+         
+         Rayfield:Notify({
+            Title = "Silent Aim",
+            Content = "Enabled!",
+            Duration = 2,
+         })
+      else
+         Rayfield:Notify({
+            Title = "Silent Aim",
+            Content = "Disabled!",
+            Duration = 2,
+         })
+      end
+   end,
+})
+
+-- FOV Radius Slider
+CombatTab:CreateSlider({
+   Name = "FOV Radius",
+   Range = {50, 500},
+   Increment = 10,
+   Suffix = "px",
+   CurrentValue = 300,
+   Flag = "FOVRadius",
+   Callback = function(Value)
+      if getgenv().Config then
+         getgenv().Config.FOVRadius = Value
+      end
+   end,
+})
+
+-- Hit Part Dropdown
+CombatTab:CreateDropdown({
+   Name = "Hit Part",
+   Options = {"Head", "HumanoidRootPart", "Torso"},
    CurrentOption = "Head",
-   Flag = "LockPart",
+   Flag = "HitPart",
    Callback = function(Option)
-      Environment.Settings.LockPart = Option
+      if getgenv().Config then
+         getgenv().Config.HitPart = Option
+      end
    end,
 })
 
-MainTab:CreateSlider({
-   Name = "Sensitivity",
-   Range = {0, 10},
-   Increment = 0.1,
-   Suffix = "s",
-   CurrentValue = 0,
-   Flag = "Sensitivity",
-   Callback = function(Value)
-      Environment.Settings.Sensitivity = Value
-   end,
-})
-
---// FOV Section
-local FOVSection = MainTab:CreateSection("FOV Settings")
-
-MainTab:CreateToggle({
+-- Show FOV Toggle
+CombatTab:CreateToggle({
    Name = "Show FOV Circle",
    CurrentValue = true,
    Flag = "ShowFOV",
    Callback = function(Value)
-      Environment.FOVSettings.Enabled = Value
+      if getgenv().Config then
+         getgenv().Config.ShowFOV = Value
+      end
    end,
 })
 
-MainTab:CreateSlider({
-   Name = "FOV Size",
-   Range = {30, 500},
-   Increment = 5,
-   Suffix = "px",
-   CurrentValue = 150,
-   Flag = "FOVSize",
-   Callback = function(Value)
-      Environment.FOVSettings.Amount = Value
-   end,
-})
+-- ===================== CREDITS TAB =====================
+local CreditSection = CreditsTab:CreateSection("Credits")
 
-MainTab:CreateSlider({
-   Name = "FOV Transparency",
-   Range = {0, 100},
-   Increment = 5,
-   Suffix = "%",
-   CurrentValue = 50,
-   Flag = "FOVTrans",
-   Callback = function(Value)
-      Environment.FOVSettings.Transparency = Value / 100
-   end,
-})
+CreditsTab:CreateLabel("NNVN Hub By N0NAMEVN")
+CreditsTab:CreateLabel("Version: 1.0")
+CreditsTab:CreateLabel("")
+CreditsTab:CreateLabel("Thanks for using!")
+CreditsTab:CreateLabel("Discord: N0NAMEVN#0001")
+CreditsTab:CreateLabel("Youtube: N0NAMEVN")
 
-MainTab:CreateColorPicker({
-   Name = "FOV Color",
-   Color = Color3.fromRGB(255, 255, 255),
-   Flag = "FOVColor",
-   Callback = function(Value)
-      Environment.FOVSettings.Color = Value
-   end,
-})
-
-MainTab:CreateColorPicker({
-   Name = "Locked Color",
-   Color = Color3.fromRGB(255, 70, 70),
-   Flag = "LockedColor",
-   Callback = function(Value)
-      Environment.FOVSettings.LockedColor = Value
-   end,
-})
-
---// Third Person Section
-local ThirdPersonSection = MainTab:CreateSection("Third Person")
-
-MainTab:CreateToggle({
-   Name = "Third Person Mode",
-   CurrentValue = false,
-   Flag = "ThirdPerson",
-   Callback = function(Value)
-      Environment.Settings.ThirdPerson = Value
-   end,
-})
-
-MainTab:CreateSlider({
-   Name = "Third Person Sensitivity",
-   Range = {1, 10},
-   Increment = 1,
-   Suffix = "",
-   CurrentValue = 3,
-   Flag = "TPSens",
-   Callback = function(Value)
-      Environment.Settings.ThirdPersonSensitivity = Value / 10
-   end,
-})
-
---// Info Tab
-local InfoTab = Window:CreateTab("ℹ️ Info", nil)
-
-local InfoSection = InfoTab:CreateSection("Information")
-
-InfoTab:CreateParagraph({
-   Title = "Aimbot Pro",
-   Content = "Auto aimbot with FOV circle\n\nFeatures:\n• Auto aim (no hold key)\n• FOV circle\n• Wall check\n• Third person support\n• Customizable settings\n\nHotkey: None (always on)"
-})
-
-InfoTab:CreateButton({
-   Name = "Reset Settings",
-   Callback = function()
-      Environment.Functions:ResetSettings()
-      Rayfield:Notify({
-         Title = "Settings Reset",
-         Content = "All settings have been reset to default",
-         Duration = 3,
-         Image = nil,
-      })
-   end,
-})
-
-InfoTab:CreateButton({
-   Name = "Restart Script",
-   Callback = function()
-      Environment.Functions:Restart()
-      Rayfield:Notify({
-         Title = "Script Restarted",
-         Content = "Aimbot has been restarted",
-         Duration = 3,
-         Image = nil,
-      })
-   end,
-})
-
-InfoTab:CreateButton({
-   Name = "Exit Script",
-   Callback = function()
-      Environment.Functions:Exit()
-      Window:Destroy()
-      Rayfield:Notify({
-         Title = "Script Exited",
-         Content = "Aimbot has been stopped",
-         Duration = 3,
-         Image = nil,
-      })
-   end,
-})
-
---// Notify
+-- ===================== NOTIFICATION =====================
 Rayfield:Notify({
-   Title = "Aimbot Pro Loaded",
-   Content = "Auto aimbot is now active!",
+   Title = "NNVN Hub Loaded",
+   Content = "by N0NAMEVN",
    Duration = 3,
-   Image = nil,
 })
-
--- Ensure Running is true after load
-Running = true
